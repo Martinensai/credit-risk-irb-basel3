@@ -11,7 +11,31 @@
 
 ---
 
-## 🎯 Architecture Prudentielle Bâle III
+## 🎯 Contexte, Périmètre & Données
+
+### 1. Contexte Bancaire & Problématique
+Dans le cadre réglementaire **Bâle III**, une banque autorisée à utiliser l'approche **IRB Avancée (*Internal Ratings-Based*)** doit estimer ses propres paramètres de risque (**PD**, **LGD**, **EAD**) plutôt que d'appliquer les pondérations forfaitaires de l'approche Standard. L'objectif est de calculer avec précision la **Perte Attendue (EL)** et l'exigence en **Fonds Propres Réglementaires (RWA)** afin d'allouer le capital au plus juste et de piloter les stress tests macroéconomiques.
+
+### 2. Périmètre Prudentiel
+- **Segment modélisé** : **Portefeuille Retail (clientèle de particuliers — lignes de crédit renouvelables / cartes de crédit)**.
+- **Formule réglementaire appliquée** : courbe de corrélation **Bâle III Retail (`retail_other`)** avec corrélation d'actifs $R \in [3\,\%, 16\,\%]$ décroissante avec la PD, niveau de confiance de **99.9 %**, et planchers prudentiels (`PD >= 3 bps`, `LGD >= 5 %`). *(Le moteur implémente également les paramètres `retail_revolving` à $R=4\,\%$ et `corporate` avec ajustement de maturité).*
+
+### 3. Jeu de Données & Hypothèses
+- **Source** : jeu de données réel **UCI / OpenML *Default of Credit Card Clients*** (**30 000 emprunteurs particuliers**, split stratifié `22 500` train / `7 500` test, taux de défaut observé de **22.12 %**).
+- **Variables explicatives** : plafond autorisé (`LIMIT_BAL`), profil démographique (`AGE`, `EDUCATION`, `MARRIAGE`), historique de retards sur 6 mois (`PAY_0` à `PAY_6`), encours facturés (`BILL_AMT1..6`), montants remboursés (`PAY_AMT1..6`) et ratios bancaires dérivés (`utilization_ratio`, `payment_to_bill_ratio`, `delinquency_count`, `bill_trend`).
+- **Cibles PD / LGD / EAD** :
+  - **PD** : entraînée sur le **défaut réel observé** (`default = 0/1`).
+  - **LGD & EAD (CCF)** : le dataset UCI ne publiant pas les flux de recouvrement post-défaut, les cibles `lgd_observed` et `ccf_observed` sont **calibrées économiquement** à partir du taux d'utilisation réel, du ratio de remboursement et de la sévérité des impayés des dossiers en défaut.
+
+### 4. Modèles Utilisés
+1. **PD Scorecard (Baseline interprétable)** : binning **Weight of Evidence (WoE) / Information Value (IV)** + **Régression Logistique L2**, convertie en score bancaire (`Base = 600 pts` à `50:1`, `PDO = 20`).
+2. **PD Challenger (Haute performance)** : **GBDT (`LightGBM` / `HistGradientBoosting`)** avec **calibration isotonique 5-fold** pour garantir des probabilités non biaisées.
+3. **LGD (Modèle Hurdle en 2 étapes)** : Étape 1 (classifieur `P(LGD > 0 | Défaut)` pour séparer les retours à bon / *cures*) × Étape 2 (régresseur de sévérité `E[LGD | LGD > 0]`).
+4. **EAD (Modèle CCF)** : régression du *Credit Conversion Factor* sur les dossiers en défaut (`EAD = Drawn + CCF × Undrawn`).
+
+---
+
+## 🏗️ Architecture du Pipeline
 
 ```mermaid
 flowchart TD
