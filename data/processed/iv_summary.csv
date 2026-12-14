@@ -1,0 +1,25 @@
+feature,iv,strength
+delinquency_count,0.8838,Très fort
+PAY_0,0.875,Très fort
+max_delinquency,0.7676,Très fort
+PAY_2,0.5501,Très fort
+PAY_3,0.4178,Fort
+PAY_4,0.3577,Fort
+PAY_5,0.3343,Fort
+PAY_6,0.2859,Moyen
+LIMIT_BAL,0.1901,Moyen
+avg_pay_amt,0.186,Moyen
+PAY_AMT1,0.1516,Moyen
+payment_to_bill_ratio,0.1499,Moyen
+PAY_AMT2,0.1394,Moyen
+PAY_AMT3,0.1204,Moyen
+bill_trend,0.0906,Faible
+utilization_ratio,0.0765,Faible
+EDUCATION,0.0373,Faible
+avg_bill_amt,0.0228,Faible
+AGE,0.0192,Non prédictif
+BILL_AMT2,0.0128,Non prédictif
+BILL_AMT3,0.0126,Non prédictif
+BILL_AMT1,0.0125,Non prédictif
+SEX,0.0112,Non prédictif
+MARRIAGE,0.0062,Non prédictif

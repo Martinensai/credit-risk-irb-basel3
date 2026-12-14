@@ -1,0 +1,45 @@
+{
+  "dataset": {
+    "total_rows": 30000,
+    "train_rows": 22500,
+    "test_rows": 7500,
+    "default_rate": 0.2212
+  },
+  "pd_woe_logistic": {
+    "roc_auc": 0.7693,
+    "gini": 0.5385,
+    "ks_stat": 0.4066,
+    "brier_score": 0.1372,
+    "log_loss": 0.4365
+  },
+  "pd_calibrated_lgbm": {
+    "roc_auc": 0.7833,
+    "gini": 0.5667,
+    "ks_stat": 0.4274,
+    "brier_score": 0.1341,
+    "log_loss": 0.4269
+  },
+  "lgd_hurdle": {
+    "stage1_auc": 0.7264,
+    "rmse": 0.1864,
+    "mae": 0.1322,
+    "r2": 0.4015
+  },
+  "ead_model": {
+    "ccf_mae": 0.0496,
+    "ead_rmse": 8987.15
+  },
+  "basel_iii_portfolio": {
+    "total_ead": 742116392.33,
+    "total_expected_loss": 60828353.4,
+    "total_rwa": 486729327.34,
+    "avg_risk_weight_pct": 65.59,
+    "stress_test_1_5x_pd_10pct_lgd": {
+      "base_total_rwa": 486729327.34,
+      "stressed_total_rwa": 591640009.96,
+      "rwa_increase_pct": 21.55,
+      "base_total_el": 60828353.4,
+      "stressed_total_el": 109439725.66
+    }
+  }
+}

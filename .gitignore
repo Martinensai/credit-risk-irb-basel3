@@ -1,0 +1,20 @@
+# Virtual environments & caches
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Large raw/processed/model artifacts (reproducible via python -m src.pipeline)
+data/raw/*.zip
+data/raw/*.xls
+data/processed/credit_irb_dataset.csv
+data/processed/credit_irb_dataset.parquet
+data/processed/scored_portfolio.csv
+models/*.joblib
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
