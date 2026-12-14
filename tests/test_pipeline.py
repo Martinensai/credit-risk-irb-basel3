@@ -1,10 +1,10 @@
-"""End-to-end tests on PD, Two-Stage Hurdle LGD, and EAD models using synthetic credit sample."""
+"""End-to-end tests on PD, LGD (Random Forest / GBDT), and EAD models using synthetic credit sample."""
 
 import numpy as np
 import pandas as pd
 
 from src.models.ead_model import EADModel
-from src.models.lgd_hurdle import TwoStageHurdleLGD
+from src.models.lgd_model import LGDModel
 from src.models.pd_model import CalibratedLightGBMPDModel, WoELogisticPDModel, evaluate_pd_model
 
 
@@ -33,14 +33,14 @@ def test_pd_lgd_ead_models_fit_and_predict():
     m_woe = evaluate_pd_model(default, p_woe)
     assert m_woe["roc_auc"] > 0.65
 
-    lgbm_pd = CalibratedLightGBMPDModel(features=feats).fit(df, pd.Series(default))
-    p_lgbm = lgbm_pd.predict_proba(df)
-    m_lgbm = evaluate_pd_model(default, p_lgbm)
-    assert m_lgbm["roc_auc"] > 0.65
+    gbdt_pd = CalibratedLightGBMPDModel(features=feats).fit(df, pd.Series(default))
+    p_gbdt = gbdt_pd.predict_proba(df)
+    m_gbdt = evaluate_pd_model(default, p_gbdt)
+    assert m_gbdt["roc_auc"] > 0.65
 
-    lgd_vals = np.where(rng.random(n) < 0.25, 0.0, np.clip(0.3 + 0.4 * f2, 0.05, 0.95))
-    hurdle = TwoStageHurdleLGD(features=feats).fit(df, pd.Series(lgd_vals))
-    lgd_pred = hurdle.predict(df)
+    lgd_vals = np.clip(0.3 + 0.4 * f2, 0.05, 0.95)
+    lgd_rf = LGDModel(features=feats, model_type="random_forest").fit(df, pd.Series(lgd_vals))
+    lgd_pred = lgd_rf.predict(df)
     assert np.all((lgd_pred >= 0.0) & (lgd_pred <= 1.0))
 
     ccf_vals = np.clip(0.3 + 0.4 * f2, 0.05, 1.0)

@@ -26,8 +26,8 @@ st.set_page_config(
 
 st.title("🏦 Modélisation Risque de Crédit IRB — Bâle III (PD, LGD, EAD & RWA)")
 st.caption(
-    "Chaîne prudentielle complète entraînée sur 30 000 dossiers réels (UCI Credit Default) : "
-    "PD WoE + LightGBM calibré, LGD Hurdle en 2 étapes, EAD/CCF et capital réglementaire Vasicek."
+    "Portefeuille Retail (30 000 dossiers réels UCI Credit Default) : "
+    "PD (WoE Logistique & GBDT calibré), LGD (Random Forest & GBDT), EAD/CCF et capital réglementaire Vasicek."
 )
 
 report_path = MODELS_DIR / "metrics_report.json"
@@ -46,9 +46,9 @@ iv_df = pd.read_csv(iv_path) if iv_path.exists() else pd.DataFrame()
 # --- KPIs ---
 st.subheader("📊 Performance des Modèles & Portefeuille Test (7 500 dossiers)")
 c1, c2, c3, c4, c5 = st.columns(5)
-c1.metric("ROC-AUC (LightGBM Calibré)", f"{report['pd_calibrated_lgbm']['roc_auc']:.4f}", f"Gini {report['pd_calibrated_lgbm']['gini']:.3f}")
-c2.metric("Brier Score (PD)", f"{report['pd_calibrated_lgbm']['brier_score']:.4f}", f"KS {report['pd_calibrated_lgbm']['ks_stat']:.3f}")
-c3.metric("LGD Hurdle Stage-1 AUC", f"{report['lgd_hurdle']['stage1_auc']:.4f}", f"RMSE {report['lgd_hurdle']['rmse']:.3f}")
+c1.metric("ROC-AUC (GBDT Calibré)", f"{report['pd_calibrated_gbdt']['roc_auc']:.4f}", f"Gini {report['pd_calibrated_gbdt']['gini']:.3f}")
+c2.metric("Brier Score (PD)", f"{report['pd_calibrated_gbdt']['brier_score']:.4f}", f"KS {report['pd_calibrated_gbdt']['ks_stat']:.3f}")
+c3.metric("LGD Random Forest RMSE", f"{report['lgd_random_forest']['rmse']:.4f}", f"R² {report['lgd_random_forest']['r2']:.3f}")
 c4.metric("RWA Total Portefeuille", f"{report['basel_iii_portfolio']['total_rwa']:,.0f}", f"RW moyen {report['basel_iii_portfolio']['avg_risk_weight_pct']}%")
 c5.metric("Expected Loss (EL)", f"{report['basel_iii_portfolio']['total_expected_loss']:,.0f}")
 
@@ -87,7 +87,7 @@ with tab2:
     exp_class = s3.selectbox("Classe d'exposition Bâle III", ["retail_other", "retail_revolving", "corporate"])
 
     stress_res = stress_test_portfolio(
-        scored["pd_lgbm"].values,
+        scored["pd_gbdt"].values,
         scored["lgd_pred"].values,
         scored["ead_pred"].values,
         pd_multiplier=pd_mult,

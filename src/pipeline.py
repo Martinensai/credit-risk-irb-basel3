@@ -13,7 +13,7 @@ from src.config import MODELS_DIR, PROCESSED_DIR, RANDOM_STATE
 from src.data.download_dataset import load_and_engineer_dataset
 from src.features.woe_iv import pd_to_score
 from src.models.ead_model import EADModel
-from src.models.lgd_hurdle import TwoStageHurdleLGD
+from src.models.lgd_model import LGDModel
 from src.models.pd_model import CalibratedLightGBMPDModel, WoELogisticPDModel, evaluate_pd_model
 from src.regulatory.basel_iii_rwa import compute_basel_irb_metrics, stress_test_portfolio
 
@@ -49,7 +49,7 @@ FEATURE_COLS = [
 
 
 def run_training_pipeline(force_download: bool = False) -> Dict:
-    """Train PD (WoE Logistic & Calibrated LightGBM), Hurdle LGD, and EAD models, then compute Basel III RWA."""
+    """Train PD (WoE Logistic & Calibrated GBDT), LGD (Random Forest & GBDT), and EAD models, then compute Basel III RWA."""
     MODELS_DIR.mkdir(parents=True, exist_ok=True)
     PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -65,19 +65,29 @@ def run_training_pipeline(force_download: bool = False) -> Dict:
     woe_probs = pd_woe_model.predict_proba(test_df)
     woe_metrics = evaluate_pd_model(test_df["default"].values, woe_probs)
 
-    logger.info("Entraînement du modèle PD LightGBM Calibré (Isotonic)...")
-    pd_lgbm_model = CalibratedLightGBMPDModel(features=FEATURE_COLS, calibration_method="isotonic")
-    pd_lgbm_model.fit(train_df, train_df["default"])
-    lgbm_probs = pd_lgbm_model.predict_proba(test_df)
-    lgbm_metrics = evaluate_pd_model(test_df["default"].values, lgbm_probs)
+    logger.info("Entraînement du modèle PD GBDT Calibré (Isotonic)...")
+    pd_gbdt_model = CalibratedLightGBMPDModel(features=FEATURE_COLS, calibration_method="isotonic")
+    pd_gbdt_model.fit(train_df, train_df["default"])
+    gbdt_probs = pd_gbdt_model.predict_proba(test_df)
+    gbdt_metrics = evaluate_pd_model(test_df["default"].values, gbdt_probs)
 
-    # 2. Two-Stage Hurdle LGD Model (trained on defaulted observations)
+    # 2. LGD Models (Random Forest & Gradient Boosting on defaulted observations)
     train_def = train_df[train_df["default"] == 1].copy()
     test_def = test_df[test_df["default"] == 1].copy()
-    logger.info("Entraînement du modèle LGD Hurdle en 2 étapes (%d défauts train)...", len(train_def))
-    lgd_model = TwoStageHurdleLGD(features=FEATURE_COLS)
-    lgd_model.fit(train_def, train_def["lgd_observed"])
-    lgd_metrics = lgd_model.evaluate(test_def, test_def["lgd_observed"])
+
+    logger.info("Entraînement des modèles LGD (Random Forest & GBDT sur %d défauts train)...", len(train_def))
+    lgd_rf_model = LGDModel(features=FEATURE_COLS, model_type="random_forest").fit(
+        train_def, train_def["lgd_observed"]
+    )
+    lgd_rf_metrics = lgd_rf_model.evaluate(test_def, test_def["lgd_observed"])
+
+    lgd_gbdt_model = LGDModel(features=FEATURE_COLS, model_type="gbdt").fit(
+        train_def, train_def["lgd_observed"]
+    )
+    lgd_gbdt_metrics = lgd_gbdt_model.evaluate(test_def, test_def["lgd_observed"])
+
+    # Select best LGD model by lowest RMSE
+    best_lgd_model = lgd_rf_model if lgd_rf_metrics["rmse"] <= lgd_gbdt_metrics["rmse"] else lgd_gbdt_model
 
     # 3. EAD / CCF Model (trained on defaulted observations)
     logger.info("Entraînement du modèle EAD / CCF...")
@@ -86,15 +96,15 @@ def run_training_pipeline(force_download: bool = False) -> Dict:
     ead_metrics = ead_model.evaluate(test_def, test_def["ccf_observed"], test_def["ead_observed"])
 
     # 4. Score Test Portfolio & Compute Basel III RWA
-    pd_pred = lgbm_probs
-    lgd_pred = lgd_model.predict(test_df)
+    pd_pred = gbdt_probs
+    lgd_pred = best_lgd_model.predict(test_df)
     ead_pred = ead_model.predict_ead(test_df)
     basel = compute_basel_irb_metrics(pd_pred, lgd_pred, ead_pred, exposure_class="retail_other")
     stress = stress_test_portfolio(pd_pred, lgd_pred, ead_pred, pd_multiplier=1.5, lgd_addon=0.10)
 
     scored = test_df[["LIMIT_BAL", "AGE", "utilization_ratio", "delinquency_count", "default"]].copy()
     scored["pd_woe"] = np.round(woe_probs, 5)
-    scored["pd_lgbm"] = np.round(pd_pred, 5)
+    scored["pd_gbdt"] = np.round(pd_pred, 5)
     scored["credit_score"] = pd_to_score(pd_pred)
     scored["lgd_pred"] = np.round(lgd_pred, 4)
     scored["ead_pred"] = np.round(ead_pred, 2)
@@ -114,8 +124,9 @@ def run_training_pipeline(force_download: bool = False) -> Dict:
             "default_rate": round(float(df["default"].mean()), 4),
         },
         "pd_woe_logistic": woe_metrics,
-        "pd_calibrated_lgbm": lgbm_metrics,
-        "lgd_hurdle": lgd_metrics,
+        "pd_calibrated_gbdt": gbdt_metrics,
+        "lgd_random_forest": lgd_rf_metrics,
+        "lgd_gbdt": lgd_gbdt_metrics,
         "ead_model": ead_metrics,
         "basel_iii_portfolio": {
             "total_ead": round(float(ead_pred.sum()), 2),
@@ -132,8 +143,9 @@ def run_training_pipeline(force_download: bool = False) -> Dict:
     joblib.dump(
         {
             "pd_woe": pd_woe_model,
-            "pd_lgbm": pd_lgbm_model,
-            "lgd_hurdle": lgd_model,
+            "pd_gbdt": pd_gbdt_model,
+            "lgd_rf": lgd_rf_model,
+            "lgd_gbdt": lgd_gbdt_model,
             "ead_model": ead_model,
             "features": FEATURE_COLS,
         },

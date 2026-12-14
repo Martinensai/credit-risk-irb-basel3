@@ -7,7 +7,7 @@
 [![Streamlit](https://img.shields.io/badge/Streamlit-Dashboard-FF4B4B?logo=streamlit&logoColor=white)](https://streamlit.io/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-> **Chaîne complète de modélisation prudentielle du risque de crédit (Approche IRB Avancée — Bâle III)** entraînée sur **30 000 dossiers réels** (*UCI / OpenML Default of Credit Card Clients*), couvrant la **PD** (WoE Logistic & GBDT calibré), la **LGD** (Modèle Hurdle en 2 étapes), l'**EAD/CCF**, le calcul analytique des **RWA (Vasicek)**, le **Stress Testing macroéconomique** et un **Dashboard interactif Streamlit**.
+> **Chaîne complète de modélisation prudentielle du risque de crédit (Approche IRB Avancée — Bâle III)** entraînée sur **30 000 dossiers réels** (*UCI / OpenML Default of Credit Card Clients*), couvrant la **PD** (WoE Logistic & GBDT calibré), la **LGD** (Random Forest & Gradient Boosting), l'**EAD/CCF**, le calcul analytique des **RWA (Vasicek)**, le **Stress Testing macroéconomique** et un **Dashboard interactif Streamlit**.
 
 ---
 
@@ -30,7 +30,7 @@ Dans le cadre réglementaire **Bâle III**, une banque autorisée à utiliser l'
 ### 4. Modèles Utilisés
 1. **PD Scorecard (Baseline interprétable)** : binning **Weight of Evidence (WoE) / Information Value (IV)** + **Régression Logistique L2**, convertie en score bancaire (`Base = 600 pts` à `50:1`, `PDO = 20`).
 2. **PD Challenger (Haute performance)** : **GBDT (`LightGBM` / `HistGradientBoosting`)** avec **calibration isotonique 5-fold** pour garantir des probabilités non biaisées.
-3. **LGD (Modèle Hurdle en 2 étapes)** : Étape 1 (classifieur `P(LGD > 0 | Défaut)` pour séparer les retours à bon / *cures*) × Étape 2 (régresseur de sévérité `E[LGD | LGD > 0]`).
+3. **LGD (Modèles ensemblistes)** : comparaison entre **Random Forest Regressor** et **Gradient Boosting Regressor (GBDT)** sur les dossiers en défaut, avec bornage prudentiel `[0, 1]`.
 4. **EAD (Modèle CCF)** : régression du *Credit Conversion Factor* sur les dossiers en défaut (`EAD = Drawn + CCF × Undrawn`).
 
 ---
@@ -42,7 +42,7 @@ flowchart TD
     A[Dataset Réel : 30 000 Emprunteurs\nUCI / OpenML Credit Default] --> B[Feature Engineering Bancaire\nUtilization, Payment Ratio, Delinquency]
     B --> C1[PD : WoE + Régression Logistique\nScorecard PDO=20, Base=600]
     B --> C2[PD : GBDT / LightGBM Calibré\nCalibration Isotonique 5-Fold]
-    B --> D[LGD : Modèle Hurdle 2 Étapes\n1. P_Loss>0 | 2. Sévérité Conditionnelle]
+    B --> D[LGD : Random Forest & Gradient Boosting\nComparaison RMSE / R² sur défauts]
     B --> E[EAD : Modèle CCF\nDrawn + CCF × Undrawn]
 
     C2 --> F[Moteur Prudentiel Bâle III\nFormule Analytique de Vasicek]
@@ -76,10 +76,11 @@ $$\text{RWA} = K \times 12.5 \times \text{EAD}, \qquad \text{EL} = \text{PD} \ti
 | :--- | :--- | :--- |
 | **PD (Scorecard)** | Régression Logistique + WoE/IV | ROC-AUC : **0.7693** · Gini : **0.5385** · KS : **0.4066** · Brier : **0.1372** |
 | **PD (Challenger)** | GBDT Calibré (Isotonic CV=5) | ROC-AUC : **0.7833** · Gini : **0.5667** · KS : **0.4274** · Brier : **0.1341** |
-| **LGD (Hurdle 2 étapes)** | Classifieur `P(LGD>0)` + Régresseur Sévérité | Stage-1 AUC : **0.7264** · RMSE : **0.1864** · MAE : **0.1322** · R² : **0.4015** |
+| **LGD (Random Forest)** | `RandomForestRegressor` (200 arbres) | RMSE : **0.1832** · MAE : **0.1327** · R² : **0.4222** |
+| **LGD (Gradient Boosting)** | `GBDT / LightGBM` Regressor | RMSE : **0.1834** · MAE : **0.1322** · R² : **0.4208** |
 | **EAD / CCF** | Régresseur CCF (`Drawn + CCF × Undrawn`) | CCF MAE : **0.0496** |
-| **Portefeuille Bâle III** | Vasicek (`retail_other`, floors PD/LGD) | **RWA Total** : `486 729 327` (RW moyen **65.59 %**) · **EL** : `60 828 353` |
-| **Stress Test** | Choc `PD × 1.5` & `LGD + 10 %` | RWA stressé : `591 640 010` (**+21.55 %**) · EL stressée : `109 439 726` |
+| **Portefeuille Bâle III** | Vasicek (`retail_other`, floors PD/LGD) | **RWA Total** : `473 466 210` (RW moyen **63.80 %**) · **EL** : `59 154 610` |
+| **Stress Test** | Choc `PD × 1.5` & `LGD + 10 %` | RWA stressé : `579 395 005` (**+22.37 %**) · EL stressée : `107 018 386` |
 
 ---
 
@@ -96,7 +97,7 @@ credit-risk-irb-basel3/
 │   ├── models/
 │   │   ├── gbdt_factory.py          # LightGBM avec fallback automatique HistGradientBoosting
 │   │   ├── pd_model.py              # WoELogisticPDModel & CalibratedLightGBMPDModel
-│   │   ├── lgd_hurdle.py            # TwoStageHurdleLGD (zéro-perte + sévérité)
+│   │   ├── lgd_model.py             # LGD Random Forest & Gradient Boosting Regressor
 │   │   └── ead_model.py             # EADModel (Credit Conversion Factor)
 │   ├── regulatory/
 │   │   └── basel_iii_rwa.py         # Vasicek RWA, Expected Loss & Stress Testing

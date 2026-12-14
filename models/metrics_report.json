@@ -12,18 +12,24 @@
     "brier_score": 0.1372,
     "log_loss": 0.4365
   },
-  "pd_calibrated_lgbm": {
+  "pd_calibrated_gbdt": {
     "roc_auc": 0.7833,
     "gini": 0.5667,
     "ks_stat": 0.4274,
     "brier_score": 0.1341,
     "log_loss": 0.4269
   },
-  "lgd_hurdle": {
-    "stage1_auc": 0.7264,
-    "rmse": 0.1864,
+  "lgd_random_forest": {
+    "model": "random_forest",
+    "rmse": 0.1832,
+    "mae": 0.1327,
+    "r2": 0.4222
+  },
+  "lgd_gbdt": {
+    "model": "gbdt",
+    "rmse": 0.1834,
     "mae": 0.1322,
-    "r2": 0.4015
+    "r2": 0.4208
   },
   "ead_model": {
     "ccf_mae": 0.0496,
@@ -31,15 +37,15 @@
   },
   "basel_iii_portfolio": {
     "total_ead": 742116392.33,
-    "total_expected_loss": 60828353.4,
-    "total_rwa": 486729327.34,
-    "avg_risk_weight_pct": 65.59,
+    "total_expected_loss": 59154610.0,
+    "total_rwa": 473466209.75,
+    "avg_risk_weight_pct": 63.8,
     "stress_test_1_5x_pd_10pct_lgd": {
-      "base_total_rwa": 486729327.34,
-      "stressed_total_rwa": 591640009.96,
-      "rwa_increase_pct": 21.55,
-      "base_total_el": 60828353.4,
-      "stressed_total_el": 109439725.66
+      "base_total_rwa": 473466209.75,
+      "stressed_total_rwa": 579395005.22,
+      "rwa_increase_pct": 22.37,
+      "base_total_el": 59154610.0,
+      "stressed_total_el": 107018386.44
     }
   }
 }

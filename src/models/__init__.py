@@ -1,1 +1,1 @@
-"""Credit risk models: PD (WoE Logistic & Calibrated LightGBM), Two-Stage Hurdle LGD, and EAD."""
+"""Credit risk models: PD (WoE Logistic, Random Forest, Calibrated GBDT), LGD (Random Forest / GBDT), and EAD."""
